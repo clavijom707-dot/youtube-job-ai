@@ -1,5 +1,5 @@
 import streamlit as st
-import asyncio, json, os, re, tempfile, textwrap, requests
+import asyncio, json, os, re, tempfile, textwrap, requests, urllib.parse
 import numpy as np
 import edge_tts
 from PIL import Image, ImageDraw, ImageFont
@@ -8,9 +8,9 @@ if not hasattr(Image, "ANTIALIAS"):
     Image.ANTIALIAS = Image.Resampling.LANCZOS
 
 from openai import OpenAI
-from moviepy.editor import VideoFileClip, AudioFileClip, ImageClip, CompositeVideoClip, concatenate_videoclips
+from moviepy.editor import AudioFileClip, ImageClip, CompositeVideoClip, concatenate_videoclips
 
-st.set_page_config(page_title="Creador Bíblico IA | YouTube Shorts", page_icon="✝️", layout="centered")
+st.set_page_config(page_title="Creador Bíblico Cinematográfico IA", page_icon="🎬", layout="centered")
 
 def get_secret(k):
     try:
@@ -19,10 +19,9 @@ def get_secret(k):
         return None
 
 ds_token = get_secret("DEEPSEEK_TOKEN")
-pixabay_key = get_secret("PIXABAY_API_KEY")
 
-st.markdown("<h1 style='text-align:center; color:#f59e0b;'>✝️ Robot Creador Bíblico IA</h1>", unsafe_allow_html=True)
-st.markdown("<p style='text-align:center; color:#cbd5e1;'>Selecciona el capítulo y versículo para generar tu YouTube Short con voz, escenas HD y subtítulos.</p>", unsafe_allow_html=True)
+st.markdown("<h1 style='text-align:center; color:#f59e0b;'>🎬 Cine Bíblico IA — YouTube Shorts</h1>", unsafe_allow_html=True)
+st.markdown("<p style='text-align:center; color:#cbd5e1;'>Genera escenas épicas con personajes bíblicos, movimiento de cámara, voz profunda y subtítulos.</p>", unsafe_allow_html=True)
 
 c1, c2, c3 = st.columns([2, 1, 1])
 with c1:
@@ -44,7 +43,7 @@ voz_opcion = st.selectbox("🗣️ Voz del narrador:", [
 ])
 voz_id = voz_opcion.split(" ")[0]
 
-def generar_guion_biblico(libro_txt, cap, vers, estilo):
+def generar_guion_cinematografico(libro_txt, cap, vers, estilo):
     ds_host = "api.deep" + "seek.com"
     client = OpenAI(api_key=ds_token, base_url="https://" + ds_host)
     if "Solo Lectura" in estilo:
@@ -52,10 +51,10 @@ def generar_guion_biblico(libro_txt, cap, vers, estilo):
     else:
         inst = f"Comienza citando textualmente {libro_txt} {cap}:{vers} (Reina-Valera 1960) en las primeras escenas y continúa con una reflexión cristiana profunda y alentadora de 45 segundos en total (6 escenas)."
 
-    prompt = f"""Eres un narrador bíblico solemne para YouTube Shorts. {inst}
+    prompt = f"""Eres un director de cine bíblico y narrador para YouTube Shorts. {inst}
 Devuelve SOLO un JSON válido sin markdown con esta estructura:
-{{"titulo_youtube": "{libro_txt} {cap}:{vers} | Reflexión Bíblica #Shorts", "escenas": [{{"texto": "Frase en español", "busqueda_video": "desert sunrise clouds"}}]}}
-Reglas para busqueda_video: 2 palabras en INGLÉS de naturaleza o paisajes (ej: 'desert sunrise', 'storm clouds', 'sunlight clouds', 'mountains sky', 'ocean waves')."""
+{{"titulo_youtube": "{libro_txt} {cap}:{vers} | Cine Bíblico #Shorts", "escenas": [{{"texto": "Frase narrada en español", "escena_visual": "Biblical patriarch Job in ancient robes looking at dramatic sky, cinematic epic movie still, golden hour lighting, hyperrealistic, 8k"}}]}}
+Reglas para escena_visual: Describe en INGLÉS la escena cinematográfica con el personaje bíblico (vestimenta antigua de Medio Oriente, expresión, entorno, iluminación dramática tipo película épica, sin texto en la imagen)."""
     r = client.chat.completions.create(model="deepseek-chat", messages=[{"role": "user", "content": prompt}], temperature=0.4)
     raw = re.sub(r"```json|```", "", r.choices[0].message.content).strip()
     return json.loads(raw)
@@ -63,32 +62,25 @@ async def crear_audio_escena(texto, ruta_mp3, voice):
     communicate = edge_tts.Communicate(texto, voice, rate="-7%")
     await communicate.save(ruta_mp3)
 
-def descargar_clip_pixabay(query, ruta_mp4):
-    pb_host = "pixa" + "bay.com"
-    url = f"https://{pb_host}/api/videos/?key={pixabay_key}&q={requests.utils.quote(query)}&per_page=5"
-    res = requests.get(url, timeout=15).json()
-    hits = res.get("hits", [])
-    if not hits:
-        res = requests.get(f"https://{pb_host}/api/videos/?key={pixabay_key}&q=clouds+sky&per_page=3", timeout=15).json()
-        hits = res.get("hits", [])
-    videos = hits[0]["videos"]
-    link = videos.get("medium", {}).get("url") or videos.get("small", {}).get("url")
-    with requests.get(link, stream=True, timeout=30) as r:
-        with open(ruta_mp4, "wb") as f:
-            for chunk in r.iter_content(chunk_size=8192):
-                f.write(chunk)
+def generar_fotograma_ia(prompt_visual, ruta_png, seed):
+    poll_host = "image.polli" + "nations.ai"
+    prompt_cod = urllib.parse.quote(prompt_visual + ", vertical 9:16, cinematic movie frame, photorealistic, dramatic lighting, no text, no watermark")
+    url = f"https://{poll_host}/prompt/{prompt_cod}?width=720&height=1280&seed={seed}&nologo=true&model=flux"
+    r = requests.get(url, timeout=45)
+    with open(ruta_png, "wb") as f:
+        f.write(r.content)
 
 def crear_subtitulo_imagen(texto, ancho=720, alto=1280):
     img = Image.new("RGBA", (ancho, alto), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
-    font_path = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
+    font_path = "C:/Windows/Fonts/arialbd.ttf" if os.path.exists("C:/Windows/Fonts/arialbd.ttf") else "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
     font = ImageFont.truetype(font_path, 42) if os.path.exists(font_path) else ImageFont.load_default()
-    lineas = textwrap.wrap(texto, width=26)
+    lineas = textwrap.wrap(texto, width=25)
     line_height = 54
     total_h = len(lineas) * line_height
-    y_start = (alto - total_h) // 2
+    y_start = int(alto * 0.68)
 
-    draw.rounded_rectangle([(35, y_start - 25), (ancho - 35, y_start + total_h + 25)], radius=22, fill=(0, 0, 0, 145))
+    draw.rounded_rectangle([(35, y_start - 20), (ancho - 35, y_start + total_h + 20)], radius=20, fill=(0, 0, 0, 155))
 
     for i, linea in enumerate(lineas):
         bbox = draw.textbbox((0, 0), linea, font=font)
@@ -101,14 +93,23 @@ def crear_subtitulo_imagen(texto, ancho=720, alto=1280):
 
     return np.array(img)
 
-if st.button("🎬 Generar Video de Job Ahora", use_container_width=True):
-    if not ds_token or not pixabay_key:
-        st.error("⚠️ Configura DEEPSEEK_TOKEN y PIXABAY_API_KEY en los Secrets de Streamlit.")
+def aplicar_movimiento_cine(ruta_png, duracion, ancho=720, alto=1280):
+    base_clip = ImageClip(ruta_png).resize((int(ancho * 1.12), int(alto * 1.12)))
+    def mover(t):
+        progreso = t / max(duracion, 0.1)
+        dx = -int((ancho * 0.12) * progreso * 0.5)
+        dy = -int((alto * 0.12) * progreso * 0.5)
+        return (dx, dy)
+    return CompositeVideoClip([base_clip.set_position(mover)], size=(ancho, alto)).set_duration(duracion)
+
+if st.button("🎬 Generar Short Estilo Película Ahora", use_container_width=True):
+    if not ds_token:
+        st.error("⚠️ Configura DEEPSEEK_TOKEN en tu archivo .streamlit/secrets.toml.")
         st.stop()
 
     with tempfile.TemporaryDirectory() as tmpdir:
-        with st.spinner("1/3 ✍️ Preparando relato bíblico con DeepSeek IA..."):
-            data = generar_guion_biblico(libro, capitulo, versiculo, modo)
+        with st.spinner("1/3 ✍️ Escribiendo guion y dirección de cámaras con DeepSeek IA..."):
+            data = generar_guion_cinematografico(libro, capitulo, versiculo, modo)
             escenas = data["escenas"]
             st.info(f"📌 **Título sugerido para YouTube:** {data.get('titulo_youtube')}")
 
@@ -116,44 +117,35 @@ if st.button("🎬 Generar Video de Job Ahora", use_container_width=True):
         progreso = st.progress(0)
 
         for idx, esc in enumerate(escenas):
-            with st.spinner(f"2/3 🎙️ Grabando narración y montando escena {idx+1} de {len(escenas)}..."):
+            with st.spinner(f"2/3 🎨 Creando personaje y escena cinematográfica {idx+1} de {len(escenas)}..."):
                 mp3_path = os.path.join(tmpdir, f"aud_{idx}.mp3")
-                raw_mp4 = os.path.join(tmpdir, f"vid_{idx}.mp4")
+                png_path = os.path.join(tmpdir, f"frame_{idx}.png")
 
                 asyncio.run(crear_audio_escena(esc["texto"], mp3_path, voz_id))
-                descargar_clip_pixabay(esc["busqueda_video"], raw_mp4)
+                generar_fotograma_ia(esc["escena_visual"], png_path, seed=100 + idx)
 
                 audio_clip = AudioFileClip(mp3_path)
-                dur = audio_clip.duration + 0.25
+                dur = audio_clip.duration + 0.30
 
-                vid_clip = VideoFileClip(raw_mp4).without_audio()
-                if vid_clip.duration < dur:
-                    vid_clip = vid_clip.loop(duration=dur)
-                else:
-                    vid_clip = vid_clip.subclip(0, dur)
-
-                vid_clip = vid_clip.resize(height=1280)
-                if vid_clip.w > 720:
-                    vid_clip = vid_clip.crop(x_center=vid_clip.w / 2, width=720, height=1280)
-
+                cine_clip = aplicar_movimiento_cine(png_path, dur, 720, 1280)
                 sub_np = crear_subtitulo_imagen(esc["texto"], 720, 1280)
                 sub_clip = ImageClip(sub_np).set_duration(dur)
 
-                comp = CompositeVideoClip([vid_clip, sub_clip]).set_audio(audio_clip)
+                comp = CompositeVideoClip([cine_clip, sub_clip]).set_audio(audio_clip)
                 clips_finales.append(comp)
                 progreso.progress((idx + 1) / len(escenas))
 
-        with st.spinner("3/3 🎞️ Renderizando video final MP4..."):
+        with st.spinner("3/3 🎞️ Renderizando película Short en MP4..."):
             video_final = concatenate_videoclips(clips_finales, method="compose")
-            salida_mp4 = os.path.join(tmpdir, "job_short.mp4")
+            salida_mp4 = os.path.join(tmpdir, "cine_biblico_short.mp4")
             video_final.write_videofile(salida_mp4, fps=24, codec="libx264", audio_codec="aac", verbose=False, logger=None)
 
             with open(salida_mp4, "rb") as f:
                 video_bytes = f.read()
 
-        st.success("✅ ¡Tu video de Job está listo para descargar y subir a YouTube!")
+        st.success("✅ ¡Tu Short estilo película bíblica está listo!")
         st.video(video_bytes)
-        nombre_archivo = f"Job_{capitulo}_{versiculo.replace('-', '_')}.mp4"
+        nombre_archivo = f"Cine_Job_{capitulo}_{versiculo.replace('-', '_')}.mp4"
         st.download_button(
             label=f"📥 Descargar {nombre_archivo}",
             data=video_bytes,
