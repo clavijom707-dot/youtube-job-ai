@@ -113,7 +113,7 @@ def generar_musica_ambiental(duracion_seg, fps=44100):
     envolvente = 0.5 * (1.0 - np.cos(2 * np.pi * (t / duracion_seg)))
     onda = (acorde * envolvente * 0.08).astype(np.float32)
     estereo = np.column_stack((onda, onda))
-    return AudioArrayClip(estereo, fps=fps)
+    return AudioArrayClip(estereo, fps=fps).set_duration(duracion_seg)
 
 data = obtener_guion(cap, vers)
 clips = []
@@ -131,7 +131,7 @@ for i, esc in enumerate(data["escenas"]):
 
 video_unido = concatenate_videoclips(clips, method="compose")
 musica_fondo = generar_musica_ambiental(video_unido.duration)
-audio_final = CompositeAudioClip([video_unido.audio, musica_fondo])
+audio_final = CompositeAudioClip([video_unido.audio, musica_fondo]).set_duration(video_unido.duration)
 final = video_unido.set_audio(audio_final)
 
 nombre_base = f"salida_videos/Dia{dia:02d}_{turno}_Job_{cap}_{vers.replace('-', '_')}"
