@@ -3,6 +3,10 @@ import asyncio, json, os, re, tempfile, textwrap, requests
 import numpy as np
 import edge_tts
 from PIL import Image, ImageDraw, ImageFont
+
+if not hasattr(Image, "ANTIALIAS"):
+    Image.ANTIALIAS = Image.Resampling.LANCZOS
+
 from openai import OpenAI
 from moviepy.editor import VideoFileClip, AudioFileClip, ImageClip, CompositeVideoClip, concatenate_videoclips
 
