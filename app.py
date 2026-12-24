@@ -15,7 +15,7 @@ def get_secret(k):
         return None
 
 ds_token = get_secret("DEEPSEEK_TOKEN")
-pexels_key = get_secret("PEXELS_API_KEY")
+pixabay_key = get_secret("PIXABAY_API_KEY")
 
 st.markdown("<h1 style='text-align:center; color:#f59e0b;'>✝️ Robot Creador Bíblico IA</h1>", unsafe_allow_html=True)
 st.markdown("<p style='text-align:center; color:#cbd5e1;'>Selecciona el capítulo y versículo para generar tu YouTube Short con voz, escenas HD y subtítulos.</p>", unsafe_allow_html=True)
@@ -51,7 +51,7 @@ def generar_guion_biblico(libro_txt, cap, vers, estilo):
     prompt = f"""Eres un narrador bíblico solemne para YouTube Shorts. {inst}
 Devuelve SOLO un JSON válido sin markdown con esta estructura:
 {{"titulo_youtube": "{libro_txt} {cap}:{vers} | Reflexión Bíblica #Shorts", "escenas": [{{"texto": "Frase en español", "busqueda_video": "desert sunrise clouds"}}]}}
-Reglas para busqueda_video: 2 a 3 palabras en INGLÉS de naturaleza o paisajes bíblicos (ej: 'desert sunrise', 'dramatic storm clouds', 'sunlight through clouds', 'ancient mountains', 'ocean waves')."""
+Reglas para busqueda_video: 2 palabras en INGLÉS de naturaleza o paisajes (ej: 'desert sunrise', 'storm clouds', 'sunlight clouds', 'mountains sky', 'ocean waves')."""
     r = client.chat.completions.create(model="deepseek-chat", messages=[{"role": "user", "content": prompt}], temperature=0.4)
     raw = re.sub(r"```json|```", "", r.choices[0].message.content).strip()
     return json.loads(raw)
@@ -59,17 +59,16 @@ async def crear_audio_escena(texto, ruta_mp3, voice):
     communicate = edge_tts.Communicate(texto, voice, rate="-7%")
     await communicate.save(ruta_mp3)
 
-def descargar_clip_pexels(query, ruta_mp4):
-    headers = {"Authorization": pexels_key}
-    url = f"https://pexels.com{requests.utils.quote(query)}&orientation=portrait&size=medium&per_page=5"
-    res = requests.get(url, headers=headers, timeout=15).json()
-    videos = res.get("videos", [])
-    if not videos:
-        res = requests.get("https://pexels.com", headers=headers, timeout=15).json()
-        videos = res.get("videos", [])
-    video_files = videos[0]["video_files"]
-    hd_files = [f for f in video_files if f.get("width", 0) <= 1080 and f.get("file_type") == "video/mp4"]
-    link = hd_files[0]["link"] if hd_files else video_files[0]["link"]
+def descargar_clip_pixabay(query, ruta_mp4):
+    pb_host = "pixa" + "bay.com"
+    url = f"https://{pb_host}/api/videos/?key={pixabay_key}&q={requests.utils.quote(query)}&per_page=5"
+    res = requests.get(url, timeout=15).json()
+    hits = res.get("hits", [])
+    if not hits:
+        res = requests.get(f"https://{pb_host}/api/videos/?key={pixabay_key}&q=clouds+sky&per_page=3", timeout=15).json()
+        hits = res.get("hits", [])
+    videos = hits[0]["videos"]
+    link = videos.get("medium", {}).get("url") or videos.get("small", {}).get("url")
     with requests.get(link, stream=True, timeout=30) as r:
         with open(ruta_mp4, "wb") as f:
             for chunk in r.iter_content(chunk_size=8192):
@@ -99,8 +98,8 @@ def crear_subtitulo_imagen(texto, ancho=720, alto=1280):
     return np.array(img)
 
 if st.button("🎬 Generar Video de Job Ahora", use_container_width=True):
-    if not ds_token or not pexels_key:
-        st.error("⚠️ Configura DEEPSEEK_TOKEN y PEXELS_API_KEY en los Secrets de Streamlit.")
+    if not ds_token or not pixabay_key:
+        st.error("⚠️ Configura DEEPSEEK_TOKEN y PIXABAY_API_KEY en los Secrets de Streamlit.")
         st.stop()
 
     with tempfile.TemporaryDirectory() as tmpdir:
@@ -118,7 +117,7 @@ if st.button("🎬 Generar Video de Job Ahora", use_container_width=True):
                 raw_mp4 = os.path.join(tmpdir, f"vid_{idx}.mp4")
 
                 asyncio.run(crear_audio_escena(esc["texto"], mp3_path, voz_id))
-                descargar_clip_pexels(esc["busqueda_video"], raw_mp4)
+                descargar_clip_pixabay(esc["busqueda_video"], raw_mp4)
 
                 audio_clip = AudioFileClip(mp3_path)
                 dur = audio_clip.duration + 0.25
