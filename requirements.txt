@@ -1,0 +1,7 @@
+streamlit
+openai
+edge-tts
+moviepy==1.0.3
+requests
+Pillow==10.4.0
+numpy<2.0.0
