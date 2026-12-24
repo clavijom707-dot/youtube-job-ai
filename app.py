@@ -64,11 +64,34 @@ async def crear_audio_escena(texto, ruta_mp3, voice):
 
 def generar_fotograma_ia(prompt_visual, ruta_png, seed):
     poll_host = "image.polli" + "nations.ai"
-    prompt_cod = urllib.parse.quote(prompt_visual + ", vertical 9:16, cinematic movie frame, photorealistic, dramatic lighting, no text, no watermark")
+    prompt_cod = urllib.parse.quote(prompt_visual + ", vertical 9:16, cinematic epic biblical movie still, dramatic lighting, photorealistic, no text")
     url = f"https://{poll_host}/prompt/{prompt_cod}?width=720&height=1280&seed={seed}&nologo=true&model=flux"
-    r = requests.get(url, timeout=45)
-    with open(ruta_png, "wb") as f:
-        f.write(r.content)
+    try:
+        r = requests.get(url, timeout=35)
+        if r.status_code == 200 and len(r.content) > 5000 and "image" in r.headers.get("Content-Type", ""):
+            with open(ruta_png, "wb") as f:
+                f.write(r.content)
+            Image.open(ruta_png).verify()
+            return
+    except Exception:
+        pass
+
+    pb_host = "pixa" + "bay.com"
+    pb_key = get_secret("PIXABAY_API_KEY") or "59366283-b8c5d309ccd65651368eb5db9"
+    try:
+        res = requests.get(f"https://{pb_host}/api/?key={pb_key}&q=ancient+desert+sunset+clouds&image_type=photo&orientation=vertical&per_page=10", timeout=15).json()
+        hits = res.get("hits", [])
+        if hits:
+            img_url = hits[seed % len(hits)]["largeImageURL"]
+            img_data = requests.get(img_url, timeout=20).content
+            with open(ruta_png, "wb") as f:
+                f.write(img_data)
+            return
+    except Exception:
+        pass
+
+    img_fb = Image.new("RGB", (720, 1280), (18, 24, 38))
+    img_fb.save(ruta_png)
 
 def crear_subtitulo_imagen(texto, ancho=720, alto=1280):
     img = Image.new("RGBA", (ancho, alto), (0, 0, 0, 0))
@@ -94,7 +117,8 @@ def crear_subtitulo_imagen(texto, ancho=720, alto=1280):
     return np.array(img)
 
 def aplicar_movimiento_cine(ruta_png, duracion, ancho=720, alto=1280):
-    base_clip = ImageClip(ruta_png).resize((int(ancho * 1.12), int(alto * 1.12)))
+    img_pil = Image.open(ruta_png).convert("RGB").resize((int(ancho * 1.12), int(alto * 1.12)), Image.Resampling.LANCZOS)
+    base_clip = ImageClip(np.array(img_pil))
     def mover(t):
         progreso = t / max(duracion, 0.1)
         dx = -int((ancho * 0.12) * progreso * 0.5)
@@ -104,7 +128,7 @@ def aplicar_movimiento_cine(ruta_png, duracion, ancho=720, alto=1280):
 
 if st.button("🎬 Generar Short Estilo Película Ahora", use_container_width=True):
     if not ds_token:
-        st.error("⚠️ Configura DEEPSEEK_TOKEN en tu archivo .streamlit/secrets.toml.")
+        st.error("⚠️ Configura DEEPSEEK_TOKEN en los Secrets.")
         st.stop()
 
     with tempfile.TemporaryDirectory() as tmpdir:
